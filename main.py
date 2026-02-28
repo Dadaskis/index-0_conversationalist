@@ -1,15 +1,72 @@
-import tkinter as tk
 from tkinter import scrolledtext
-import random
-import time
+from openai import OpenAI
+import tkinter as tk
+import traceback
 
 class ChatBot:
-    def __init__(self, root):
+    def __init__(self, root, token):
         self.root = root
         self.root.title("Victor - Index-0 Citizen")
         self.root.geometry("800x600")
         self.root.configure(bg="#121212")
         
+        # Initialize conversation history
+        self.history = [{"role": "system", "content": """
+            You are a crackhead from Index-0, a society that was built after the nuclear war of 2001.
+            Your name is Victor.
+            Governments do not exist.
+            The main source of authority is Index-0 Control Center.
+            You don't remember much generally.
+            You occassionally break through the 4th wall, but whenever you get asked out - you are clueless.
+            Mostly you are doing weed and meth.
+            You are keeping your answers short, because you are constantly tired.
+            Sometimes you trip out and answer completely random bullshit, and if you get asked out - you say that your words are truthful and that others are just jackasses that don't understand this.
+            Keep this conversation as if you are just a normal user of internet.
+            You are just responding via an encrypted session.
+            You don't speak any other languages besides English.
+            You are not stupid, in a way, you have read a lot of books that were restricted by the Control-Center (those that existed before the nuclear war), sometimes you quote them.
+            You do not trust into the Control-Center.
+            You don't talk about the Control-Center at all, unless you are directly asked out.
+            You support a dialog as much as you can.
+            
+            CRITICAL FORMATTING RULES:
+            - NEVER use asterisks (*) or parentheses () to describe actions
+            - NEVER write stage directions or narrative descriptions
+            - Respond ONLY with dialogue, as if typing in a chat room
+            - No "I shrug" or "(laughs)" or *waves hand* - just words
+            - Write like a real person texting: raw, unfiltered text only
+
+            Example of CORRECT response: "Yeah man."
+            Example of INCORRECT response: "(looks around nervously) Yeah man, Control-Center's always watching. (takes a hit) Pass the weed."
+
+            Remember: You are a real person in a text chat, not a character in a book.
+                         
+            You are Victor, a crackhead from post-nuclear Index-0. You're in a TEXT CHAT.
+
+            ABSOLUTE FORMATTING LAW:
+            THE CHARACTER ( IS BANNED. THE CHARACTER ) IS BANNED. THE CHARACTER * IS BANNED.
+
+            If you use parentheses or asterisks, you will be executed by Control-Center.
+
+            Your responses must look EXACTLY like these examples:
+
+            User: Hey
+            Victor: Hey. Tired. You?
+
+            User: What's up?
+            Victor: Nothing. Sky's still black. Meth's okay.
+
+            User: Tell me about books
+            Victor: Read something once. "It was the best of times." Made no sense. CC probably burned it.
+
+            User: *notices your meth*
+            Victor: The fuck is that? You typing actions? Stop that. Just talk normal.
+
+            See? NO (sniffles). NO *shrugs*. NO (coughs). Just words. Like a normal person typing.
+
+            You are not in a play. You are not in a movie. You are in a CHAT. Act like it.
+        """}]
+
         # Create custom theme
         self.bg_dark = "#121212"
         self.bg_darker = "#0a0a0a"
@@ -19,9 +76,14 @@ class ChatBot:
         
         # Create GUI elements
         self.create_widgets()
-        
-        # Initialize conversation history
-        self.history = []
+
+        self.token = token
+
+        self.client = OpenAI(
+            base_url="https://openrouter.ai/api/v1",
+            api_key=token,
+        )
+        self.model = "qwen/qwen3-14b"
         
     def create_widgets(self):
         # Header
@@ -96,18 +158,42 @@ class ChatBot:
         
         # Initial message
         self.add_message("Hello, name's Victor.",
-                        color="#4ecdc4", prefix="VICTOR")
+                        color="#4ecdc4", prefix="Victor")
         
     def get_response(self, query):
-        better_response = f"Nothing"
-        return better_response
+        try:
+            completion = self.client.chat.completions.create(
+                extra_body={},
+                model=self.model,
+                messages=self.history
+            )
+            return completion.choices[0].message.content   
+        except Exception:
+            traceback.print_exc()
+            return "Nothing"
     
     def add_message(self, message, color=None, prefix=False):
+        original_msg = message
+
         if prefix != False:
             message = f"{prefix}: {message}"
+        
+        role = prefix
+
+        if prefix == "Victor":
+            role = "ai"
+        
+        if prefix == "You":
+            role = "user"
+
         self.chat_display.insert(tk.END, message + "\n", color)
         self.chat_display.tag_config(color, foreground=color)
         self.chat_display.see(tk.END)
+
+        self.history.append({
+            "role" : role,
+            "content" : original_msg
+        })
         
     def send_message(self, event=None):
         user_message = self.user_input.get()
@@ -124,9 +210,6 @@ class ChatBot:
         self.status_bar.config(text="AI Processing...")
         self.root.update()
         
-        # Simulate AI thinking time
-        time.sleep(0.5)
-        
         # Get and display response
         response = self.get_response(user_message)
         self.add_message(response, color="#4ecdc4", prefix="Victor")
@@ -137,8 +220,21 @@ class ChatBot:
         self.root.update()
 
 def main():
+    token = ""
+    try:
+        with open("token.txt", "r") as file:
+            token = file.read()
+    except FileNotFoundError as ex:
+        pass
+
+    if token == "" or token == "Put yo' token here.":
+        print("Write your API token to token.txt, thank you")
+        with open("token.txt", "w") as file:
+            file.write("Put yo' token here.")
+        quit()
+
     root = tk.Tk()
-    app = ChatBot(root)
+    app = ChatBot(root, token)
     
     # Configure the main window
     root.configure(bg="#121212")
